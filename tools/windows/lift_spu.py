@@ -88,8 +88,10 @@ def main():
         if dest.exists():
             shutil.rmtree(dest)
         dest.mkdir()
+        # --merge-chunks as lift_jobmods.sh passes it (HS_JOBMOD_MERGE=0: one function per chunk)
+        merge = ["--merge-chunks"] if "--merge-chunks" in sh and e.get("HS_JOBMOD_MERGE", "1") != "0" else []
         run([py, kit / "lift_jobmods.py", "--engine-elf", eboot, "--out", dest,
-             "--register", dest / "jobmods_register.c", "--symbol-prefix", "hs"], e, ROOT / "cache/lift_jobmods.log")
+             "--register", dest / "jobmods_register.c", "--symbol-prefix", "hs", *merge], e, ROOT / "cache/lift_jobmods.log")
         return "[lift_spu] jobmods"
 
     def pm():
