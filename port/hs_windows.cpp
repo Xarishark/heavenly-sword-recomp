@@ -221,6 +221,10 @@ void hs_windows_setup(int* argc, char*** argv)
     win_set_default("VK_HOST_DEVICE_LOCAL", "1");
     win_set_default("VK_RP_CLEAR_OP", "1");
     win_set_default("VK_NARROW_BARRIERS", "1");
+    /* Chapter 4's split screen samples the top-left of its full-size targets
+     * (864x576 main view, 384x470 inset): bound whole, the views shrank into
+     * a corner framed by stale white memory (rsx_draw_engine.c). */
+    win_set_default("PS3RECOMP_ENG_SUBRECT", "1");
     win_set_default("PS3RECOMP_SPIRV_CACHE", r + "/cache/spirv");
     win_set_default("PS3RECOMP_VK_PIPELINE_CACHE", r + "/cache/vk_pipelines.bin");
 #endif

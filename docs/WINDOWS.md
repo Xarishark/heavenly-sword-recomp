@@ -83,6 +83,12 @@ Instead, the Windows Vulkan path enables desktop-oriented optimizations:
 13. **Vertex textures**:
     Programs that sample a texture in the vertex stage get it, on their own
     descriptor bindings.
+14. **Top-left reads of larger targets (`PS3RECOMP_ENG_SUBRECT=1`)**:
+    A texture that names a render target's memory with the target's pitch
+    but a smaller size reads that target's top-left corner, as RSX does.
+    Chapter 4 opens on a split screen (an 864x576 main view and a 384x470
+    inset). Its passes used to bind the whole target, so for ~5 s both views
+    shrank into a corner and stale white memory filled the rest of the screen.
 
 ## Building on Windows
 
