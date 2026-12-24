@@ -230,6 +230,11 @@ void hs_windows_setup(int* argc, char*** argv)
      * found for the same instructions at another address (chapter 2 vista:
      * 44.3-44.8 -> 46.3-49.0 fps; rsx_draw_engine.c). */
     win_set_default("PS3RECOMP_ENG_PROG_REUSE", "1");
+    /* A destroyed image view drops only the cached descriptor sets that name
+     * it. Emptying the whole cache instead made the next batch flush wait
+     * for every batch on the GPU, on two frames in three: 1.3 ms of the RSX
+     * thread a frame in chapters 1 and 2 (vista: 45.4-45.8 -> 47.8-48.2 fps). */
+    win_set_default("VK_DC_EVICT", "1");
     win_set_default("PS3RECOMP_SPIRV_CACHE", r + "/cache/spirv");
     win_set_default("PS3RECOMP_VK_PIPELINE_CACHE", r + "/cache/vk_pipelines.bin");
 #endif

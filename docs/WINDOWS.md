@@ -100,6 +100,14 @@ Instead, the Windows Vulkan path enables desktop-oriented optimizations:
     instruction blocks read the same at the new address. The vertex
     program's input walk is kept with its identity memo too. Chapter 2
     vista: 44.3-44.8 -> 46.3-49.0 fps, same image.
+16. **Descriptor cache eviction by view (`VK_DC_EVICT=1`)**:
+    Textures and targets are freed every frame. Each freed image view used
+    to empty the whole descriptor-set cache. With async batches that can only
+    be marked, so the next flush waited for every batch on the GPU, on two
+    frames in three: about 1.3 ms of the RSX thread a frame in chapters 1
+    and 2. Now only the sets that name the view are dropped (the toolkit
+    knob the Resistance and inFAMOUS 2 ports use). Chapter 2 vista:
+    45.4-45.8 -> 47.8-48.2 fps.
 
 ## Building on Windows
 
