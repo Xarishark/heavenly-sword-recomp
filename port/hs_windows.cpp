@@ -235,6 +235,11 @@ void hs_windows_setup(int* argc, char*** argv)
      * for every batch on the GPU, on two frames in three: 1.3 ms of the RSX
      * thread a frame in chapters 1 and 2 (vista: 45.4-45.8 -> 47.8-48.2 fps). */
     win_set_default("VK_DC_EVICT", "1");
+    /* Two colour targets are re-created every frame (one alternates format,
+     * one size); keep four released images for the next target of the same
+     * format and size instead of freeing and allocating them each time
+     * (chapter 2 vista: 47.1-47.2 -> 48.7-49.2 fps; rsx_vulkan_backend.c). */
+    win_set_default("PS3RECOMP_VK_TARGET_POOL", "4");
     win_set_default("PS3RECOMP_SPIRV_CACHE", r + "/cache/spirv");
     win_set_default("PS3RECOMP_VK_PIPELINE_CACHE", r + "/cache/vk_pipelines.bin");
 #endif

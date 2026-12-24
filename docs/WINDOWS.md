@@ -108,6 +108,15 @@ Instead, the Windows Vulkan path enables desktop-oriented optimizations:
     and 2. Now only the sets that name the view are dropped (the toolkit
     knob the Resistance and inFAMOUS 2 ports use). Chapter 2 vista:
     45.4-45.8 -> 47.8-48.2 fps.
+17. **Colour target image pool (`PS3RECOMP_VK_TARGET_POOL=4`)**:
+    Two of the game's targets are re-created every frame, one alternating
+    its format, the other its size (about 96 releases a second). Each
+    release destroyed an image and freed its memory, and each create
+    allocated a new one: kernel calls worth ~7% of the RSX thread. Released
+    images now wait in a small pool for the next target of the same format
+    and size. The reused image goes through the same commands as a new one
+    (from UNDEFINED, cleared, then seeded from guest memory). Chapter 2
+    vista: 47.1-47.2 -> 48.7-49.2 fps.
 
 ## Building on Windows
 
