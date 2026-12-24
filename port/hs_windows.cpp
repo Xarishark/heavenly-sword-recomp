@@ -201,6 +201,12 @@ void hs_windows_setup(int* argc, char*** argv)
     win_set_default("SPU_DMA_REPEAT_LIMIT", "0");
     win_set_default("SPU_RECENT_PC", "0");
     win_set_default("PS3RECOMP_ENG_TEXHASH_EVERY", "16");
+    /* Deferred float blocks in the lifted SPU code read the rounding mode
+     * from a thread-local instead of STMXCSR, which waits for the SSE work
+     * ahead of it: a quarter of the battle job the main thread waits on in
+     * chapter 5 (needs SPU_FD_RZ_TLS, port/CMakeLists.txt). 21.4-21.6 ->
+     * 21.8-21.9 fps. */
+    win_set_default("PS3RECOMP_SPU_RZ_TLS", "1");
     if (win_exists(r + "/port/input.toml"))
         win_set_default("PS3_INPUT_MAP", r + "/port/input.toml");
     else if (win_exists(r + "/input.toml"))
@@ -240,6 +246,10 @@ void hs_windows_setup(int* argc, char*** argv)
      * format and size instead of freeing and allocating them each time
      * (chapter 2 vista: 47.1-47.2 -> 48.7-49.2 fps; rsx_vulkan_backend.c). */
     win_set_default("PS3RECOMP_VK_TARGET_POOL", "4");
+    /* Pipeline, render-state and pass keys mixed a word at a time instead
+     * of byte-serial FNV: ~300 bytes a draw, 3.5% of the RSX thread
+     * (chapter 2 vista: 49.6-50.0 -> 50.3 fps; rsx_draw_engine.c). */
+    win_set_default("PS3RECOMP_ENG_FAST_KEYS", "1");
     win_set_default("PS3RECOMP_SPIRV_CACHE", r + "/cache/spirv");
     win_set_default("PS3RECOMP_VK_PIPELINE_CACHE", r + "/cache/vk_pipelines.bin");
 #endif

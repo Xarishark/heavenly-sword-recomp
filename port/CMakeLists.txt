@@ -243,6 +243,10 @@ if(SPU_SOURCES)
         set_property(SOURCE ${SPU_SOURCES} APPEND PROPERTY COMPILE_DEFINITIONS SPU_LS_NO_DIAG)
     endif()
     if(MSVC)
+        # SPU_FD_RZ_TLS: a deferred float block reads the rounding mode from a
+        # thread-local the runtime sets (PS3RECOMP_SPU_RZ_TLS=1, defaulted in
+        # hs_windows.cpp) instead of STMXCSR, which drains the SSE pipeline.
+        set_property(SOURCE ${SPU_SOURCES} APPEND PROPERTY COMPILE_DEFINITIONS SPU_FD_RZ_TLS)
         set_source_files_properties(${SPU_SOURCES} PROPERTIES COMPILE_OPTIONS "/O2")
     elseif(ANDROID)
         set_source_files_properties(${SPU_SOURCES} PROPERTIES

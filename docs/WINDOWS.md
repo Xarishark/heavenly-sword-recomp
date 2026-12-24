@@ -117,6 +117,22 @@ Instead, the Windows Vulkan path enables desktop-oriented optimizations:
     and size. The reused image goes through the same commands as a new one
     (from UNDEFINED, cleared, then seeded from guest memory). Chapter 2
     vista: 47.1-47.2 -> 48.7-49.2 fps.
+18. **Word-wise pipeline keys (`PS3RECOMP_ENG_FAST_KEYS=1`)**:
+    Every draw hashed about 300 bytes of pipeline identity and render state
+    through byte-serial FNV-1a, one multiply per byte: 3.5% of the RSX
+    thread. The keys only live in memory, so they are now mixed eight bytes
+    at a time (multiply plus xor-shift). File names (texture dumps and
+    replacement packs) keep FNV. Chapter 2 vista: 49.6-50.0 -> 50.3 fps,
+    same image.
+19. **Rounding mode from a thread-local (`PS3RECOMP_SPU_RZ_TLS=1`)**:
+    Lifted SPU float blocks asked MXCSR whether round-toward-zero was on,
+    once per pass. STMXCSR waits for the SSE operations ahead of it, so a
+    hot loop drained its pipeline every iteration: a quarter of the
+    longest chapter 5 battle job (b2bca4270516), the one the main thread
+    waits on with only one or two lanes busy. The run now records the mode
+    in a thread-local when it sets MXCSR (lifted sources built with
+    `SPU_FD_RZ_TLS`, MSVC only). Chapter 5 battle: 21.4-21.6 -> 21.8-21.9
+    fps, same picture.
 
 ## Building on Windows
 
