@@ -844,10 +844,13 @@ static void hs_defaults(void)
      *     a frame, half of the RSX thread's time one word at a time. Checked on
      *     Windows only so far. */
     hs_setenv("GCM_ENGINE_RUNS", "1", 0);
-    /* VK_DRAW_BATCH_SLOTS  three batches in flight: a battle's frame takes
+    /* VK_DRAW_BATCH_SLOTS  five batches in flight: a battle's frame takes
      *     two submissions, and with two slots its present waited ~6 ms for
-     *     the GPU to finish the first. */
-    hs_setenv("VK_DRAW_BATCH_SLOTS", "3", 0);
+     *     the GPU to finish the first. Past three, freeing a texture or a
+     *     target meets a batch the GPU has not finished less often: the
+     *     chapter 2 vista went 43.3-43.4 -> 44.8-45.2 fps with five, and
+     *     44.9-46.3 -> 46.5-46.8 once program reuse was on. 176 MB a slot. */
+    hs_setenv("VK_DRAW_BATCH_SLOTS", "5", 0);
 #endif
     /* PS3_LANG  the console language the title is told. The toolkit follows
      *     the host's UI language; this disc has English, French, German,

@@ -23,13 +23,16 @@ The Android Vulkan backend carries mobile/Adreno-specific workarounds
 `PS3RECOMP_VK_SWAPCHAIN_MAX_H`). None of those run on desktop Windows GPUs.
 Instead, the Windows Vulkan path enables desktop-oriented optimizations:
 
-1. **3-slot async draw batching + persistent descriptor cache (`VK_DRAW_BATCH_ASYNC=1`, `VK_DRAW_BATCH_MAX=1024`, `VK_DRAW_BATCH_SLOTS=3`)**:
-   The batch slots share a split 64 MB UBO ring so `VK_DESC_CACHE` stays active
+1. **5-slot async draw batching + persistent descriptor cache (`VK_DRAW_BATCH_ASYNC=1`, `VK_DRAW_BATCH_MAX=1024`, `VK_DRAW_BATCH_SLOTS=5`)**:
+   The batch slots share a split UBO ring (32 MB a slot) so `VK_DESC_CACHE` stays active
    across all of them (95%+ descriptor hit rate) and deferred destruction tracks
    slot age safely, overlapping CPU recording of batch N+1 with GPU execution
    of batch N (`frame_time = max(CPU, GPU)` instead of `CPU + GPU`).
    A battle's frame takes two submissions, so with two slots its present waited
-   ~6 ms for the GPU; `VK_DRAW_BATCH_SLOTS=2` goes back to that.
+   ~6 ms for the GPU; `VK_DRAW_BATCH_SLOTS=2` goes back to that. Past three
+   slots, freeing a texture or a target meets an unfinished batch less often
+   (chapter 2 vista: 44.9-46.3 -> 46.5-46.8 fps with five). Each slot holds
+   176 MB of rings; the toolkit allows up to six.
 2. **Smart high-resolution scaling (`PS3_RES_SCALE=auto|1.5|2|3|4`, `PS3_RES_SCALE_SMALL=native`, `PS3_RES_SCALE_BIG=fit`)**:
    Matches the Metal backend's per-target scaling rules: keeps small luminance
    chain targets at guest size (preventing dark exposure at 1.5×/1080p) and
@@ -89,6 +92,14 @@ Instead, the Windows Vulkan path enables desktop-oriented optimizations:
     Chapter 4 opens on a split screen (an 864x576 main view and a 384x470
     inset). Its passes used to bind the whole target, so for ~5 s both views
     shrank into a corner and stale white memory filled the rest of the screen.
+15. **Fragment program analysis reused across addresses (`PS3RECOMP_ENG_PROG_REUSE=1`)**:
+    Before each draw the game copies its fragment program into a ring, so
+    the draw engine's per-address memo missed on every draw and walked the
+    program again (size, structural hash, sampled units): about 5% of the
+    RSX thread. The memo now reuses what it found for a recent program whose
+    instruction blocks read the same at the new address. The vertex
+    program's input walk is kept with its identity memo too. Chapter 2
+    vista: 44.3-44.8 -> 46.3-49.0 fps, same image.
 
 ## Building on Windows
 

@@ -225,6 +225,11 @@ void hs_windows_setup(int* argc, char*** argv)
      * (864x576 main view, 384x470 inset): bound whole, the views shrank into
      * a corner framed by stale white memory (rsx_draw_engine.c). */
     win_set_default("PS3RECOMP_ENG_SUBRECT", "1");
+    /* The game copies each fragment program into a ring before its draw,
+     * so the per-address analysis memo missed on every draw; reuse what was
+     * found for the same instructions at another address (chapter 2 vista:
+     * 44.3-44.8 -> 46.3-49.0 fps; rsx_draw_engine.c). */
+    win_set_default("PS3RECOMP_ENG_PROG_REUSE", "1");
     win_set_default("PS3RECOMP_SPIRV_CACHE", r + "/cache/spirv");
     win_set_default("PS3RECOMP_VK_PIPELINE_CACHE", r + "/cache/vk_pipelines.bin");
 #endif
