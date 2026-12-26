@@ -3,16 +3,21 @@
 🌐 **English** · [Português (BR)](ROADMAP.pt-BR.md)
 
 Status of the native Heavenly Sword (`BCUS98132`, disc v01.00) port to
-macOS/arm64 (with experimental Windows and Android builds) and what comes
-next. `[x]` = done and verified; `[ ]` = to do.
+macOS/arm64 and Windows (with an experimental Android build) and what
+comes next. `[x]` = done and verified; `[ ]` = to do.
 
-## Status at a glance (2026-12-23)
+## Status at a glance (2026-12-26)
 
 - **Runs:** boot, logos, the game data install, the title screen, the main
   menu and its attract video, the whole prologue (opening cinematic, first
   battle, the ch0 level load, purgatory), back to the menu with CHAPTER
   SELECT unlocked, and chapter 1's fort battle. Sound throughout. Screenshots
   in the [README](README.md).
+- **Every chapter (2026-12-26):** from a save with every checkpoint opened
+  (`tools/save_unlock.py`), each of the 44 checkpoints of chapters 1 to 6
+  loads through Continue and plays on the Mac. Two problems found: chapter
+  2 checkpoint 9 draws black with white blocks (fix written, test pending)
+  and chapter 4 checkpoint 2 froze once in two runs.
 - **Speed:** 59.73–59.78 fps mean over 210 s in clean courtyard probes, no
   frame over 33 ms (menus and FMV at the game's 30). Sustained 60 in the
   heaviest fight is still to confirm ([protocol](docs/performance.md)).
@@ -20,11 +25,11 @@ next. `[x]` = done and verified; `[ ]` = to do.
   fort-battle runs before, none in 42 since.
 - **App:** the launcher (from the Afro Samurai port) and a RecompLauncher
   entry landed on 2026-11-30; the first release, v0.1.0, on 2026-12-01.
-- **Other platforms:** Windows builds from source and plays (experimental,
-  23–28 fps at 1440p in the prologue battle); Android is in progress on a
+- **Other platforms:** Windows works: it builds from source and plays
+  (23–28 fps at 1440p in the prologue battle). Android is experimental, on a
   Snapdragon 8s Gen 4 tablet (21–22 fps in chapter 1's fight at 720p, goal a
   steady 30). Details under [Other platforms](#other-platforms).
-- **Not yet:** chapter 1 played through, the rest of the story, a full
+- **Not yet:** the whole story played through in one sitting, a full
   controller session, a steady 30 on Windows and Android, Linux.
 
 ---
@@ -70,6 +75,27 @@ next. `[x]` = done and verified; `[ ]` = to do.
     check.
 - [ ] **Play chapter 1 through** and validate its checkpoints, transitions
       and audio restarts beyond the fort battle probes.
+- [x] **Every checkpoint loads and plays** (2026-12-26, macOS). The save
+      format is plain (a CRC32 over the first 30,784 bytes, then one
+      216-byte record per reached checkpoint); `tools/save_unlock.py` writes
+      a copy with all 44 records and can make any checkpoint the one that
+      Continue loads (`--latest CH:CP`), which reaches it in about two
+      minutes. A sweep of all 44, 200 s each, on a Mac loaded by other
+      builds: most hold 59–60 fps; cutscenes sit at the game's 30; the
+      heaviest are the army battles (5:2, "500 kills", 19–30 fps there; 6:1,
+      32). Those numbers are for finding the heavy places, to be measured
+      again on a quiet machine.
+- [ ] **Chapter 2, checkpoint 9 draws black with white blocks**, the scene
+      shrunk into the top-left corner. Under load the game renders the
+      scene into the top-left part of its 2560x1440 / 1280x720 targets and
+      the next passes sample only that part, as a smaller texture at the
+      target's pitch; the draw engine bound the whole target. Same bug as
+      the Resistance 2 port, whose fix (a GPU copy of the sampled sub-rect,
+      `color_snapshot_rect`, Metal and Vulkan) is ported and awaiting its
+      test.
+- [ ] **Chapter 4, checkpoint 2 froze once in two runs:** a null write in
+      `func_0078DD30`, a malformed MFC transfer, then job lane 0 halted.
+      The same rare fault as Android's freeze; not reproduced on the rerun.
 - [ ] **The rest of the story:** the chapters bring no SPU module of their
       own. All 465 WADs of the disc (57,492 entries, 11.5 GB inflated,
       2026-12-02) hold no SPU ELF, no `0xC0DEC0DE` job module and no PPU ELF
@@ -314,15 +340,16 @@ next. `[x]` = done and verified; `[ ]` = to do.
 
 ### Other platforms
 
-- [ ] Windows (experimental, 2026-12-21): built from source with
+- [x] Windows (works, 2026-12-21): built from source with
       [docs/WINDOWS.md](docs/WINDOWS.md) (clang-cl, Vulkan) and played
       through the app's Play button; installing from the app stays macOS
       only. The characters' ambient light is right, and the crash at a
       level's start is fixed (0 in 10 runs since). At x2 (1440p) the
       prologue battle runs at 23-28 fps (26-27 with PGO): not yet a steady
       30. Half of the main thread's frame is spent waiting for the SPU jobs
-      while the five job lanes are about half idle.
-- [ ] Android (in progress since 2026-12-17, [docs/ANDROID.md](docs/ANDROID.md)):
+      while the five job lanes are about half idle. Left: a steady 30 in big
+      battles and installing from the app.
+- [ ] Android (experimental, since 2026-12-17, [docs/ANDROID.md](docs/ANDROID.md)):
       a native arm64 build of the same lift, drawn with Vulkan, packed into
       an APK on the player's Mac from their own disc (the app's Android
       card) and never published. On the test tablet (Lenovo TB390FU,

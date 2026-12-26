@@ -3,16 +3,22 @@
 🌐 [English](ROADMAP.md) · **Português (BR)**
 
 Estado do port nativo de Heavenly Sword (`BCUS98132`, disco v01.00) para
-macOS/arm64 (com builds experimentais para Windows e Android) e o que vem
-a seguir. `[x]` = feito e conferido; `[ ]` = a fazer.
+macOS/arm64 e Windows (com um build experimental para Android) e o que
+vem a seguir. `[x]` = feito e conferido; `[ ]` = a fazer.
 
-## Visão geral (2026-12-23)
+## Visão geral (2026-12-26)
 
 - **Roda:** boot, logos, a instalação dos dados do jogo, a tela de título, o
   menu principal e o vídeo de apresentação dele, o prólogo inteiro
   (cinemática de abertura, primeira batalha, o carregamento do ch0, o
   purgatório), a volta ao menu com CHAPTER SELECT liberado e a batalha do
   forte do capítulo 1. Com som o tempo todo. Capturas no [README](README.pt-BR.md).
+- **Todos os capítulos (2026-12-26):** a partir de um save com todos os
+  checkpoints abertos (`tools/save_unlock.py`), cada um dos 44 checkpoints
+  dos capítulos 1 a 6 carrega pelo Continue e roda no Mac. Dois problemas
+  achados: o checkpoint 9 do capítulo 2 desenha preto com blocos brancos
+  (correção escrita, teste pendente) e o checkpoint 2 do capítulo 4 travou
+  uma vez em duas execuções.
 - **Velocidade:** 59,73–59,78 fps de média em 210 s em probes limpas do
   pátio, nenhum quadro acima de 33 ms (menus e FMV nos 30 do jogo). Os 60
   sustentados na luta mais pesada ainda precisam ser confirmados
@@ -23,13 +29,13 @@ a seguir. `[x]` = feito e conferido; `[ ]` = a fazer.
 - **App:** o launcher (do port do Afro Samurai) e uma entrada no
   RecompLauncher chegaram em 2026-11-30; a primeira release, v0.1.0, em
   2026-12-01.
-- **Outras plataformas:** o Windows compila a partir do código e roda
-  (experimental, 23–28 fps em 1440p na batalha do prólogo); o Android está
-  em andamento num tablet Snapdragon 8s Gen 4 (21–22 fps na luta do
+- **Outras plataformas:** o Windows funciona: compila a partir do código e
+  roda (23–28 fps em 1440p na batalha do prólogo). O Android é
+  experimental, num tablet Snapdragon 8s Gen 4 (21–22 fps na luta do
   capítulo 1 em 720p, meta de 30 estáveis). Detalhes em
   [Outras plataformas](#outras-plataformas).
-- **Ainda não:** o capítulo 1 jogado até o fim, o resto da história, uma
-  sessão inteira com controle, 30 estáveis no Windows e no Android, Linux.
+- **Ainda não:** a história inteira jogada de uma vez, uma sessão inteira
+  com controle, 30 estáveis no Windows e no Android, Linux.
 
 ---
 
@@ -77,6 +83,29 @@ a seguir. `[x]` = feito e conferido; `[ ]` = a fazer.
 - [ ] **Jogar o capítulo 1 até o fim** e validar os checkpoints, as
       transições e os reinícios do áudio além das probes da batalha do
       forte.
+- [x] **Todos os checkpoints carregam e rodam** (2026-12-26, macOS). O
+      formato do save é aberto (um CRC32 sobre os primeiros 30.784 bytes,
+      depois um registro de 216 bytes por checkpoint alcançado); o
+      `tools/save_unlock.py` grava uma cópia com os 44 registros e pode
+      tornar qualquer checkpoint o que o Continue carrega (`--latest
+      CH:CP`), que chega nele em uns dois minutos. Uma varredura dos 44, 200
+      s cada, num Mac carregado por outros builds: a maioria fica em 59–60
+      fps; as cutscenes ficam nos 30 do jogo; as mais pesadas são as
+      batalhas com exército (5:2, "500 mortes", 19–30 fps; 6:1, 32). Esses
+      números servem para achar os lugares pesados e serão medidos de novo
+      numa máquina livre.
+- [ ] **O checkpoint 9 do capítulo 2 desenha preto com blocos brancos**, com
+      a cena encolhida no canto superior esquerdo. Sob carga o jogo
+      renderiza a cena na parte superior esquerda dos targets de 2560x1440 /
+      1280x720 e os passes seguintes leem só essa parte, como uma textura
+      menor no pitch do target; o motor de desenho ligava o target inteiro.
+      É o mesmo bug do port do Resistance 2, cuja correção (uma cópia na GPU
+      do sub-retângulo lido, `color_snapshot_rect`, Metal e Vulkan) foi
+      trazida e espera o teste.
+- [ ] **O checkpoint 2 do capítulo 4 travou uma vez em duas execuções:** uma
+      escrita nula em `func_0078DD30`, uma transferência MFC malformada, e
+      a lane de jobs 0 parou. A mesma falha rara do travamento do Android;
+      não se repetiu na segunda execução.
 - [ ] **O resto da história:** os capítulos não trazem módulos SPU próprios.
       Os 465 WADs do disco (57.492 entradas, 11,5 GB descomprimidos,
       2026-12-02) não têm nenhum ELF de SPU, nenhum módulo de job
@@ -335,15 +364,16 @@ a seguir. `[x]` = feito e conferido; `[ ]` = a fazer.
 
 ### Outras plataformas
 
-- [ ] Windows (experimental, 2026-12-21): compilado do código com o
+- [x] Windows (funciona, 2026-12-21): compilado do código com o
       [docs/WINDOWS.md](docs/WINDOWS.md) (clang-cl, Vulkan) e jogado pelo
       botão Jogar do app; instalar pelo app continua só no macOS. A luz
       ambiente dos personagens está certa, e a falha no início de uma fase foi
       corrigida (0 em 10 execuções desde então). Em x2 (1440p) a batalha do
       prólogo roda a 23-28 fps (26-27 com PGO): ainda não são 30 estáveis.
       Metade do quadro da thread principal é espera pelos jobs das SPUs,
-      com as cinco lanes de jobs ociosas metade do tempo.
-- [ ] Android (em andamento desde 2026-12-17, [docs/ANDROID.md](docs/ANDROID.md)):
+      com as cinco lanes de jobs ociosas metade do tempo. Falta: 30
+      estáveis nas batalhas grandes e instalar pelo app.
+- [ ] Android (experimental, desde 2026-12-17, [docs/ANDROID.md](docs/ANDROID.md)):
       um build nativo arm64 da mesma tradução, desenhado com Vulkan,
       empacotado num APK no Mac do jogador a partir do disco dele (o cartão
       Android do app) e nunca publicado. No tablet de teste (Lenovo
