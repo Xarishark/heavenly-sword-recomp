@@ -15,7 +15,7 @@ and plays on **Windows** (x86_64, Vulkan or D3D12), and an experimental
 through and runs chapter 1's fort battle at 59.7–59.8 fps mean in clean
 courtyard probes on Apple silicon (menus and videos stay at the game's 30),
 and every checkpoint of chapters 1 to 6 (44 of them) loads and plays from a
-save (2026-12-26). The [app](#the-app) (latest release: v0.1.4)
+save (2026-12-26). The [app](#the-app) (latest release: v0.1.5)
 or [a terminal](#building-from-source) rebuilds the game from your own disc.
 
 | Platform | State | How to get it |
@@ -101,8 +101,8 @@ You need an Apple-silicon Mac.
    SHA-256 and the app's signature. Running it again updates the app, and
    keeps your game and saves.
 
-   Or download `heavenly-sword-recomp_0.1.4_aarch64.dmg` from the
-   [v0.1.4 release](https://github.com/erikomis/heavenly-sword-recomp/releases/tag/v0.1.4)
+   Or download `heavenly-sword-recomp_0.1.5_aarch64.dmg` from the
+   [v0.1.5 release](https://github.com/erikomis/heavenly-sword-recomp/releases/tag/v0.1.5)
    (the [releases page](https://github.com/erikomis/heavenly-sword-recomp/releases)
    lists any newer one) and drag the app to Applications. It is signed ad hoc
    but not notarized: the first time macOS says it "could not verify" the app
