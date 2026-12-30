@@ -1,6 +1,6 @@
 # Heavenly Sword — recompilação estática para PC (macOS e Windows; Android experimental)
 
-<a href="https://recomplauncher.com"><picture><source media="(prefers-color-scheme: dark)" srcset="https://recomplauncher.com/assets/press/launcher/badge-light.svg"><img alt="Get it on RecompLauncher" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" height="48"></picture></a>
+<a href="https://recomplauncher.com/game/heavenly-sword-recomp"><picture><source media="(prefers-color-scheme: dark)" srcset="https://recomplauncher.com/assets/press/launcher/badge-light.svg"><img alt="Get it on RecompLauncher" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" height="48"></picture></a>
 
 🌐 [English](README.md) · **Português (BR)**
 
@@ -72,7 +72,7 @@ mesmo autor. Veja [CREDITS.pt-BR.md](CREDITS.pt-BR.md).
 | Menu dentro do jogo (F1 / Cmd+, / L3+R3): imagem, áudio, controles, HUD de desempenho | 🧪 no toolkit, ainda não conferido neste jogo |
 | Resolução interna, upscaling MetalFX, FXAA / SMAA, nitidez, geração de quadros | 🧪 no toolkit, ainda não conferido neste jogo |
 | O app: instalar, recompilar, jogar, ajustes, controles, saves, modo debug | 🧪 novo (2026-11-30), a partir do launcher do Afro Samurai |
-| RecompLauncher (`recomplauncher.json`, instalar e jogar sem janela) | 🧪 novo, ainda não listado |
+| RecompLauncher (`recomplauncher.json`, instalar e jogar sem janela) | 🧪 novo, [listado](https://recomplauncher.com/game/heavenly-sword-recomp) para macOS |
 | O jogo inteiro | 🧪 todos os checkpoints dos capítulos 1–6 (44) carregam e rodam no macOS a partir de um save (2026-12-26); a maioria fica em ~60 fps, as batalhas com exército dos capítulos 5 e 6 são as mais pesadas; ainda não jogado do começo ao fim de uma vez |
 | Windows | ✅ funciona: compilado do código ([docs/WINDOWS.md](docs/WINDOWS.md)), jogado pelo app; a batalha do prólogo em 1440p roda a 23–28 fps |
 | Android | 🧪 experimental: um APK nativo arm64 com Vulkan, gerado no seu Mac a partir do seu próprio disco ([docs/ANDROID.md](docs/ANDROID.md)), controles na tela e controles físicos; a luta do capítulo 1 em 720p roda a 21–22 fps num tablet Snapdragon 8s Gen 4, a meta é 30 estáveis |
@@ -166,8 +166,8 @@ Como funciona, o que foi medido e o que vem a seguir:
 
 ### RecompLauncher
 
-Pelo [RecompLauncher](https://recomplauncher.com), os mesmos passos rodam sem
-a janela do app assim que o jogo estiver listado lá: cada release traz o
+Pelo [RecompLauncher](https://recomplauncher.com/game/heavenly-sword-recomp),
+os mesmos passos rodam no Mac sem a janela do app: cada release traz o
 `heavenly-sword-recomp-<versão>-macos-arm64.zip`, o app com o
 [`recomplauncher.json`](recomplauncher.json) no topo.
 
@@ -242,9 +242,8 @@ O que está sendo feito agora (detalhes no [ROADMAP.pt-BR.md](ROADMAP.pt-BR.md))
   pesadas (capítulos 5 e 6) a 60 estáveis no Mac e 30 no Android.
 - **Mais rápido em x3 e x4:** são segurados pela thread principal do jogo e
   pela espera dela pelos jobs da SPU, não pela GPU.
-- **O app:** a listagem no RecompLauncher e um teste em janela de todas as
-  páginas com este jogo. A partir da v0.1.1 ele se atualiza sozinho
-  (Atualizações > Baixar e instalar).
+- **O app:** um teste em janela de todas as páginas com este jogo. A partir da
+  v0.1.1 ele se atualiza sozinho (Atualizações > Baixar e instalar).
 - **Windows:** 30 fps estáveis nas batalhas grandes em 1440p, depois instalar pelo app. **Linux:** planejado.
 - **Android (experimental):** 30 fps estáveis em 720p na luta do capítulo 1, e menos calor:
   a velocidade dos módulos de job da SPU (o quadro espera por eles), o clock

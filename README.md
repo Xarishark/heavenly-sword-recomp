@@ -1,6 +1,6 @@
 # Heavenly Sword — static recompilation for PC (macOS and Windows; Android experimental)
 
-<a href="https://recomplauncher.com"><picture><source media="(prefers-color-scheme: dark)" srcset="https://recomplauncher.com/assets/press/launcher/badge-light.svg"><img alt="Get it on RecompLauncher" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" height="48"></picture></a>
+<a href="https://recomplauncher.com/game/heavenly-sword-recomp"><picture><source media="(prefers-color-scheme: dark)" srcset="https://recomplauncher.com/assets/press/launcher/badge-light.svg"><img alt="Get it on RecompLauncher" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" height="48"></picture></a>
 
 🌐 **English** · [Português (BR)](README.pt-BR.md)
 
@@ -70,7 +70,7 @@ the layout, tools, launcher and toolkit patch of the author's
 | In-game menu (F1 / Cmd+, / L3+R3): picture, audio, controls, performance HUD | 🧪 in the toolkit, not yet checked on this game |
 | Internal resolution, MetalFX upscaling, FXAA / SMAA, sharpening, frame generation | 🧪 in the toolkit, not yet checked on this game |
 | The app: install, rebuild, play, settings, controls, saves, debug mode | 🧪 new (2026-11-30), from the Afro Samurai launcher |
-| RecompLauncher (`recomplauncher.json`, headless install and play) | 🧪 new, not listed yet |
+| RecompLauncher (`recomplauncher.json`, headless install and play) | 🧪 new, [listed](https://recomplauncher.com/game/heavenly-sword-recomp) for macOS |
 | Whole game | 🧪 every checkpoint of chapters 1–6 (44) loads and plays on macOS from a save (2026-12-26); most hold ~60 fps, the army battles of chapters 5 and 6 are the heaviest; not yet played through in one sitting |
 | Windows | ✅ works: built from source ([docs/WINDOWS.md](docs/WINDOWS.md)), played from the app; the prologue battle at 1440p runs at 23–28 fps |
 | Android | 🧪 experimental: a native arm64 Vulkan APK built on your Mac from your own disc ([docs/ANDROID.md](docs/ANDROID.md)), touch controls and pads; chapter 1's fight at 720p runs at 21–22 fps on a Snapdragon 8s Gen 4 tablet, the goal is a steady 30 |
@@ -160,8 +160,8 @@ How it works, what was measured and what is next:
 
 ### RecompLauncher
 
-From [RecompLauncher](https://recomplauncher.com) the same steps run without
-the app's window once the game is listed there: each release carries
+From [RecompLauncher](https://recomplauncher.com/game/heavenly-sword-recomp)
+the same steps run on a Mac without the app's window: each release carries
 `heavenly-sword-recomp-<version>-macos-arm64.zip`, the app with
 [`recomplauncher.json`](recomplauncher.json) at its top.
 
@@ -234,9 +234,8 @@ What is being worked on now (details in [ROADMAP.md](ROADMAP.md)):
   (chapters 5 and 6) at a steady 60 on the Mac and 30 on Android.
 - **Faster at x3 and x4:** they are held by the game's main thread and its
   wait on the SPU jobs, not the GPU.
-- **The app:** the RecompLauncher listing and a windowed pass over every
-  page on this game. From v0.1.1 it updates itself (Updates > Download and
-  install).
+- **The app:** a windowed pass over every page on this game. From v0.1.1 it
+  updates itself (Updates > Download and install).
 - **Windows:** a steady 30 fps in big battles at 1440p, then installing from the app. **Linux:** planned.
 - **Android (experimental):** a steady 30 fps at 720p in chapter 1's fight, and less heat:
   the SPU job modules' speed (the frame waits on them), the GPU clock left
