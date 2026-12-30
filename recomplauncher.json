@@ -17,12 +17,19 @@
   ],
   "start": {
     "program": ["Heavenly Sword Launcher.app/Contents/MacOS/heavenly-sword-launcher"],
-    "args": ["--play", "--game", "{input:game}"]
+    "args": ["--play", "--game={input:game}"],
+    "opens": "game"
   },
   "prepare": {
     "program": ["Heavenly Sword Launcher.app/Contents/MacOS/heavenly-sword-launcher"],
-    "args": ["--prepare", "--game", "{input:game}"],
+    "args": ["--prepare", "--game={input:game}"],
     "label": "Building the game for your Mac from your disc (the first time takes 30 to 60 minutes and about 6 GB; macOS may ask once to install Apple's Command Line Tools, and missing build tools are installed with Homebrew)"
+  },
+  "system": {
+    "macos": {
+      "minimum": { "cpu": "Apple silicon", "storage": "About 6 GB the first time" }
+    },
+    "notes": "Tested on an M4 Pro, macOS 27."
   },
   "config": [
     {
