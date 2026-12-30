@@ -28,14 +28,17 @@ fail() { print -u2 -r -- ""; print -u2 -r -- "ERROR: $*"; exit 1; }
 source "$here/env.sh"
 cd "$HS_ROOT"
 
-# One install at a time in this checkout.
+# One install at a time in this checkout: the system holds the lock for this
+# shell (as in tools/run.sh) and drops it when it ends, however it ends. A
+# process number kept in a file stayed after a kill, and once another program
+# had that number every install was refused. Do not unlink the lock file.
 ST=$HS_ROOT/cache/install
 mkdir -p "$ST"
-if [ -f "$ST/pid" ] && kill -0 "$(cat "$ST/pid")" 2>/dev/null; then
-    fail "another install is already running in $HS_ROOT (process $(cat "$ST/pid")). Wait for it, or stop it, and run this again."
+zmodload zsh/system
+: >> "$ST/lock"
+if ! zsystem flock -t 0 -f hs_install_lock_fd "$ST/lock"; then
+    fail "another install is already running in $HS_ROOT. Wait for it, or stop it, and run this again."
 fi
-print -r -- $$ >"$ST/pid"
-trap 'rm -f "$ST/pid"' EXIT
 
 # What a full install leaves on the disk: the lifted PPU sources about
 # 1.2 GB, the SPU sources 0.2 GB, the build 0.4 GB, the toolkit and the venv
