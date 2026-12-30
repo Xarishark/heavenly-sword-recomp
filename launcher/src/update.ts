@@ -34,6 +34,7 @@ interface AppUpdate {
   notes: string | null;
   pubDate: string | null;
   disabled: boolean;
+  managed: boolean;
   error: string | null;
   installBlocker: string | null;
   installedPending: string | null;
@@ -89,13 +90,13 @@ const all = (sel: string) => Array.from(document.querySelectorAll<HTMLElement>(s
 
 const date = (s: number) => (s ? new Date(s * 1000).toLocaleString(lang()) : "?");
 
-/** `net`: also ask the network (git fetch, GitHub). */
-export async function refreshUpdates(net: boolean) {
+/** `net`: also ask the network (git fetch, GitHub); `auto`: on start, not from a button. */
+export async function refreshUpdates(net: boolean, auto = false) {
   if (checking) return;
   checking = true;
   renderUpdates();
   try {
-    const r = await invoke<UpdateInfo>("check_updates", { online: net });
+    const r = await invoke<UpdateInfo>("check_updates", { online: net, auto });
     // keep the last online answer when this was a local-only refresh
     const prev = info?.app;
     if (!net && prev?.checked) {
@@ -166,7 +167,8 @@ export function renderUpdates() {
     const l = t("update.installed", { v: pending });
     app.append(line("warn-text", l));
     appNews.push(l);
-  } else if (a.disabled) app.append(line("small muted", t("update.disabled", { cur: a.current })));
+  } else if (a.managed) app.append(line("small muted", t("update.managed", { cur: a.current })));
+  else if (a.disabled) app.append(line("small muted", t("update.disabled", { cur: a.current })));
   else if (a.newer) {
     let l = t("update.newRelease", { v: a.latest ?? "", cur: a.current });
     if (install.state === "failed") l += " " + t("update.installFailed", { e: install.error ?? "" });
@@ -178,6 +180,7 @@ export function renderUpdates() {
   } else if (!online || !a.checked) app.append(line("small muted", t("update.appCurrent", { cur: a.current })));
   else if (a.error) app.append(line("small muted", t("update.appError", { cur: a.current, e: a.error })));
   else app.append(line("ok-text", t("update.appUpToDate", { cur: a.current })));
+  show($("update-auto-row"), !a?.managed);
   // the restart is done: the new version offers the rebuild
   const after = !!a?.updatedFrom && !pending;
   if (after) {

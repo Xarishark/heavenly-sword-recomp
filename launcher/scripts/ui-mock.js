@@ -95,8 +95,8 @@
       sources: { git: true, branch: "main", commit: "1a2b3c4", subject: "Launcher", commitTime: now - 7200, upstream: "origin/main", behind: 0, ahead: 0, dirty: 0, sourcesTime: now - 7200, fetched: !!a.online, error: null },
       rebuildNeeded: false, builtAt: builds.builtAt,
       app: flags.appUpdate
-        ? { current: "0.1.1", checked: !!a.online, latest: "0.2.0", newer: !!a.online, url: "https://github.com/erikomis/heavenly-sword-recomp/releases/tag/v0.2.0", notes: "Launcher v0.2.0.", pubDate: null, disabled: false, error: null, installBlocker: "platform", installedPending: null, updatedFrom: null }
-        : { current: "0.1.1", checked: !!a.online, latest: "0.1.1", newer: false, url: null, notes: null, pubDate: null, disabled: false, error: null, installBlocker: "platform", installedPending: null, updatedFrom: flags.updatedFrom ? "0.0.9" : null },
+        ? { current: "0.1.1", checked: !!a.online, latest: "0.2.0", newer: !!a.online, url: "https://github.com/erikomis/heavenly-sword-recomp/releases/tag/v0.2.0", notes: "Launcher v0.2.0.", pubDate: null, disabled: false, managed: false, error: null, installBlocker: "platform", installedPending: null, updatedFrom: null }
+        : { current: "0.1.1", checked: !!a.online, latest: "0.1.1", newer: false, url: null, notes: null, pubDate: null, disabled: false, managed: false, error: null, installBlocker: "platform", installedPending: null, updatedFrom: flags.updatedFrom ? "0.0.9" : null },
     }),
     install_update: () => "0.2.0",
     restart_app: () => null,
