@@ -3029,11 +3029,11 @@ pub struct UpdateInfo {
 }
 
 /// `auto`: the check when the app opens, which stays offline when
-/// RecompLauncher keeps this app up to date (the buttons still ask the network
+/// RecompLauncher keeps this app up to date (update::managed) (the buttons still ask the network
 /// for the port's sources).
 #[tauri::command]
 async fn check_updates(app: AppHandle, online: bool, auto: Option<bool>) -> UpdateInfo {
-    let online = online && !(auto == Some(true) && prepare::under_recomplauncher());
+    let online = online && !(auto == Some(true) && update::managed());
     tauri::async_runtime::spawn_blocking(move || {
         let st = load_settings_file();
         let root = port_root(&st);

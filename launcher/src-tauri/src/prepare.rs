@@ -826,6 +826,9 @@ pub fn run_prepare(game: Option<&Path>) -> Exit {
     }
     let Some(game) = game else {
         rep.fail("No copy of the game given: --game <your Heavenly Sword BCUS98132 disc image or folder>.");
+        if under_recomplauncher() {
+            say(&wrong_input_line("Pick your Heavenly Sword disc (BCUS98132) first."));
+        }
         return Exit::Copy;
     };
     // read only so far: nothing is written before the copy is known good
