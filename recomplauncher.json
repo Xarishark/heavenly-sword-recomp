@@ -27,9 +27,10 @@
   },
   "system": {
     "macos": {
+      "version": "15",
       "minimum": { "cpu": "Apple silicon", "storage": "About 6 GB the first time" }
     },
-    "notes": "Tested on an M4 Pro, macOS 27."
+    "notes": "Played on an M4 Pro with macOS 27; the build is also checked against macOS 15 (Sequoia). The game is compiled on your own Mac, the first time with Apple's Command Line Tools and Homebrew."
   },
   "config": [
     {

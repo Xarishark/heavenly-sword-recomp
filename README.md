@@ -120,8 +120,9 @@ You need an Apple-silicon Mac.
 ### On Windows
 
 A native x86_64 build drawn with Vulkan (D3D12 selectable). It plays, but
-big battles at 1440p run at 23–28 fps, not yet a steady 30. There is no
-installer yet: it is built from source, all of it in
+big battles at 1440p run at 23–28 fps, not yet a steady 30. The release's
+`*_x64-setup.exe` installs the app (Heavenly Sword Launcher), which plays
+the game; the game itself is still built from source, all of it in
 [docs/WINDOWS.md](docs/WINDOWS.md). In short, from an *x64 Native Tools
 Command Prompt for VS 2022* with LLVM (`clang-cl`), CMake, Ninja, Python
 3.10+ and the Vulkan SDK:
@@ -219,8 +220,9 @@ controls (live remapping), a performance HUD (fps, frame time, CPU/GPU) and
   and waiting for its test.
 - **Chapter 4, checkpoint 2:** one freeze in two runs, in the SPU job
   manager (the same rare fault as Android's), not yet found.
-- Windows has no installer yet (built from source) and runs below 30 fps in
-  big battles at 1440p; Linux is not supported yet.
+- Windows: the app installs with its setup, but the game is still built
+  from source, and runs below 30 fps in big battles at 1440p; RecompLauncher
+  and Linux are not supported there yet.
 - Android is experimental: 21–22 fps in chapter 1's fight at 720p on the
   test tablet, whose CPU reaches about 102 °C; a rare freeze in the cloth
   solver job is still open.

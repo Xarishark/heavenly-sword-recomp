@@ -126,8 +126,9 @@ Você precisa de um Mac com Apple silicon.
 
 Um build nativo x86_64 desenhado com Vulkan (D3D12 como opção). Ele roda,
 mas as batalhas grandes em 1440p ficam em 23–28 fps, ainda não são 30
-estáveis. Ainda não há instalador: ele é compilado a partir do código, com
-tudo explicado no [docs/WINDOWS.md](docs/WINDOWS.md). Em resumo, num *x64
+estáveis. O `*_x64-setup.exe` da release instala o app (Heavenly Sword
+Launcher), que joga o jogo; o jogo em si ainda é compilado a partir do
+código, com tudo explicado no [docs/WINDOWS.md](docs/WINDOWS.md). Em resumo, num *x64
 Native Tools Command Prompt for VS 2022* com LLVM (`clang-cl`), CMake,
 Ninja, Python 3.10+ e o Vulkan SDK:
 
@@ -227,8 +228,9 @@ CPU/GPU) e **Sair do jogo**.
 - **Capítulo 4, checkpoint 2:** um travamento em duas execuções, no
   gerenciador de jobs da SPU (a mesma falha rara do Android), ainda não
   achado.
-- O Windows ainda não tem instalador (compilado do código) e fica abaixo de
-  30 fps nas batalhas grandes em 1440p; o Linux ainda não é suportado.
+- Windows: o app instala pelo setup, mas o jogo ainda é compilado do código
+  e fica abaixo de 30 fps nas batalhas grandes em 1440p; o RecompLauncher e o
+  Linux ainda não são suportados lá.
 - O Android é experimental: 21–22 fps na luta do capítulo 1 em 720p no
   tablet de teste, cuja CPU chega a uns 102 °C; um travamento raro no job do
   solver de tecido ainda está aberto.
