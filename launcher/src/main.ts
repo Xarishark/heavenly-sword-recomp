@@ -2012,7 +2012,7 @@ async function main() {
   void refreshInstallFacts();
   refreshReport();
   refreshShaderCache();
-  void refreshUpdates(settings.autoUpdateCheck ?? true);
+  void refreshUpdates(settings.autoUpdateCheck ?? true, true);
   if (status && !status.builds) void findPortDirs();
   // opened by the Play shortcut (--play): start the game as the Play button would
   const playNow = await invoke<boolean>("take_play_request").catch(() => false);

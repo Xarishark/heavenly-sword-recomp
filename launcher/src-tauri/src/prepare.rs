@@ -366,6 +366,13 @@ pub fn progress_line(f: f64, text: &str) -> String {
     format!("progress {:.3} {text}", f.clamp(0.0, 1.0))
 }
 
+/// `wrong-input <id> <reason>` (RecompLauncher's prepare contract): the copy
+/// the player picked (recomplauncher.json's input "game") is refused, so the
+/// setup screen goes back to its row with the reason, on one line.
+pub fn wrong_input_line(reason: &str) -> String {
+    format!("wrong-input game {}", reason.split_whitespace().collect::<Vec<_>>().join(" "))
+}
+
 /// A terminal's colour and bold escapes (\x1b[...m) taken out.
 pub fn strip_esc(line: &str) -> String {
     let mut out = String::with_capacity(line.len());
@@ -819,6 +826,9 @@ pub fn run_prepare(game: Option<&Path>) -> Exit {
     }
     let Some(game) = game else {
         rep.fail("No copy of the game given: --game <your Heavenly Sword BCUS98132 disc image or folder>.");
+        if under_recomplauncher() {
+            say(&wrong_input_line("Pick your Heavenly Sword disc (BCUS98132) first."));
+        }
         return Exit::Copy;
     };
     // read only so far: nothing is written before the copy is known good
@@ -826,6 +836,9 @@ pub fn run_prepare(game: Option<&Path>) -> Exit {
         Ok(c) => c,
         Err(e) => {
             rep.fail(&e);
+            if under_recomplauncher() {
+                say(&wrong_input_line(&e));
+            }
             return Exit::Copy;
         }
     };
@@ -1204,6 +1217,7 @@ mod tests {
         assert_eq!(progress_line(0.25, "Translating  the\ngame's code"), "progress 0.250 Translating the game's code");
         assert_eq!(progress_line(1.7, "x"), "progress 1.000 x");
         assert_eq!(progress_line(-1.0, "x"), "progress 0.000 x");
+        assert_eq!(wrong_input_line("That disc is BCES00065,\n not this one."), "wrong-input game That disc is BCES00065, not this one.");
         // RecompLauncher reads "progress <n> <text>": a script line must not pass for one
         assert_eq!(log_line("progress 0.5 fake"), "  progress 0.5 fake");
         assert_eq!(log_line("\x1b[1m==> lift\x1b[0m"), "==> lift");

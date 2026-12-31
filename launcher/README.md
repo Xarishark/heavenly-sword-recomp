@@ -142,6 +142,8 @@ executable is searched for the variable's name) says to rebuild instead.
     build's time) with **Rebuild the game**; the launcher itself (see
     [App updates](#app-updates)). Once per session on start when **Check for
     updates when the app opens** is on; `HS_NO_UPDATE_CHECK=1` turns it off.
+    Started by RecompLauncher (`RECOMPLAUNCHER=1`), the app neither checks
+    nor installs its own updates: RecompLauncher brings the new releases.
   - **Game log**: the end of `last.log` (or the debug session's log), at
     most 512 KB, followed every 2 s, a filter, warnings and errors only,
     copy, show in Finder.

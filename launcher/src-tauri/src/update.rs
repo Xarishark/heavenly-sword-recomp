@@ -30,9 +30,10 @@
 //!   offer "Rebuild the game" (after "Get the new sources" when the checkout
 //!   is behind), since a new launcher can build the game differently.
 //!
-//! `HS_NO_UPDATE_CHECK=1` turns the launcher check and the install off; the
-//! setting "Check for updates when the app opens" only skips the check at
-//! start.
+//! `HS_NO_UPDATE_CHECK=1` turns the launcher check and the install off, and
+//! so does an app RecompLauncher keeps (`managed`: started by it, or in its
+//! install folder), since it brings the new releases itself; the setting "Check for updates when the
+//! app opens" only skips the check at start.
 
 use serde::{Deserialize, Serialize};
 use std::fs;
@@ -152,8 +153,10 @@ pub struct AppUpdate {
     pub url: Option<String>,
     pub notes: Option<String>,
     pub pub_date: Option<String>,
-    /// HS_NO_UPDATE_CHECK is set: no check, no install.
+    /// HS_NO_UPDATE_CHECK is set, or `managed`: no check, no install.
     pub disabled: bool,
+    /// Started by RecompLauncher, which keeps this app up to date.
+    pub managed: bool,
     pub error: Option<String>,
     /// Why "Download and install" cannot work here (None: it can):
     /// "platform" (not macOS on Apple silicon, or no download for it),
@@ -246,9 +249,33 @@ fn fetch_latest() -> Result<Option<Manifest>, String> {
     }
 }
 
-/// `HS_NO_UPDATE_CHECK` set to anything but empty or 0.
+/// The launcher's own check and install are off: `HS_NO_UPDATE_CHECK` set to
+/// anything but empty or 0, or RecompLauncher keeps this app up to date.
 pub fn disabled() -> bool {
-    std::env::var_os("HS_NO_UPDATE_CHECK").is_some_and(|v| !v.is_empty() && v != "0")
+    updates_off(std::env::var_os("HS_NO_UPDATE_CHECK").as_deref(), managed())
+}
+
+/// RecompLauncher keeps this app up to date: it started the app
+/// (RECOMPLAUNCHER=1), or the app sits in a RecompLauncher install. The
+/// second covers the window opened from RecompLauncher's "Heavenly Sword
+/// Launcher" action, which goes through Finder and passes no variable: an
+/// update installed there would leave RecompLauncher's copy of the app at
+/// another version than the one it installed.
+pub fn managed() -> bool {
+    crate::prepare::under_recomplauncher() || std::env::current_exe().is_ok_and(|e| beside_profile(&e))
+}
+
+/// The release's RecompLauncher zip puts recomplauncher.json beside the
+/// program it starts: beside the .app on a Mac (the folder RecompLauncher
+/// unpacks it into), beside the program itself elsewhere. The .dmg, the
+/// update archive and the Windows setup carry no such file.
+fn beside_profile(exe: &Path) -> bool {
+    let top = exe.ancestors().find(|a| a.extension().is_some_and(|x| x == "app")).unwrap_or(exe).parent();
+    top.is_some_and(|d| d.join("recomplauncher.json").is_file())
+}
+
+fn updates_off(no_check: Option<&std::ffi::OsStr>, managed: bool) -> bool {
+    managed || no_check.is_some_and(|v| !v.is_empty() && v != "0")
 }
 
 /// Whether this build installs signed updates in place. Off until the
@@ -320,6 +347,7 @@ pub fn check_app(app: &AppHandle, online: bool, built_at: u64) -> AppUpdate {
         installed_pending: app.state::<crate::AppState>().update_installed.lock().unwrap().clone(),
         install_blocker: blocker().map(str::to_string),
         disabled: disabled(),
+        managed: managed(),
         current,
         ..Default::default()
     };
@@ -370,7 +398,7 @@ impl Drop for Updating {
 pub async fn install_update(app: AppHandle) -> Result<String, String> {
     use tauri_plugin_updater::UpdaterExt;
     if disabled() {
-        return Err("updates are turned off (HS_NO_UPDATE_CHECK)".into());
+        return Err("updates are turned off (HS_NO_UPDATE_CHECK, or started by RecompLauncher)".into());
     }
     if let Some(b) = blocker() {
         return Err(format!("blocked:{b}"));
@@ -445,6 +473,43 @@ pub fn restart_app(app: AppHandle) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// RecompLauncher installs the releases itself: with it, or with
+    /// HS_NO_UPDATE_CHECK, the app neither checks nor installs. Without
+    /// either, nothing changes.
+    #[test]
+    fn updates_off_when_recomplauncher_keeps_the_app() {
+        let no_check = |v: &'static str| Some(std::ffi::OsStr::new(v));
+        assert!(!updates_off(None, false));
+        assert!(!updates_off(no_check(""), false));
+        assert!(!updates_off(no_check("0"), false));
+        assert!(updates_off(no_check("1"), false));
+        assert!(updates_off(None, true));
+    }
+
+    /// The window opened from RecompLauncher's folder (no RECOMPLAUNCHER=1)
+    /// knows it from recomplauncher.json beside the .app.
+    #[test]
+    fn recomplauncher_install_is_seen_from_the_folder() {
+        let d = std::env::temp_dir().join(format!("hs-upd-rl-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&d);
+        let macos = d.join("Heavenly Sword Launcher.app/Contents/MacOS");
+        fs::create_dir_all(&macos).unwrap();
+        let exe = macos.join("heavenly-sword-launcher");
+        fs::write(&exe, b"").unwrap();
+        assert!(!beside_profile(&exe));
+        fs::write(macos.join("recomplauncher.json"), b"{}").unwrap();
+        assert!(!beside_profile(&exe), "only beside the .app counts on a Mac");
+        fs::write(d.join("recomplauncher.json"), b"{}").unwrap();
+        assert!(beside_profile(&exe));
+        // a program outside a bundle (Windows): the file beside it
+        let plain = d.join("win");
+        fs::create_dir_all(&plain).unwrap();
+        assert!(!beside_profile(&plain.join("heavenly-sword-launcher.exe")));
+        fs::write(plain.join("recomplauncher.json"), b"{}").unwrap();
+        assert!(beside_profile(&plain.join("heavenly-sword-launcher.exe")));
+        let _ = fs::remove_dir_all(&d);
+    }
 
     #[test]
     fn versions() {
