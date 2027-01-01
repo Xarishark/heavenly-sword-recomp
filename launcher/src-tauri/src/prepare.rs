@@ -1169,11 +1169,18 @@ mod tests {
         assert!(input["label"].as_str().unwrap().contains(TITLE_ID));
         let kinds: Vec<_> = input["formats"].as_array().unwrap().iter().map(|f| f["type"].as_str().unwrap()).collect();
         assert_eq!(kinds, ["folder", "file"]);
-        // the folders are the launcher's data folder (data_root on macOS)
-        let data = "{home}/Library/Application Support/heavenly-sword-recomp";
+        // the folders are the launcher's data folder (data_root with
+        // RECOMPLAUNCHER_DATA, which is {data})
+        let data = "{data}";
         assert_eq!(p["config"][0]["file"][0]["path"].as_str(), Some(format!("{data}/launcher.json").as_str()));
         assert_eq!(p["folders"]["logs"][0]["path"].as_str(), Some(data));
         assert_eq!(p["folders"]["saves"][0]["path"].as_str(), Some(format!("{data}/dev_hdd0/home/{}/savedata", saves::PORT_USER).as_str()));
+        let shaders = default_shader_cache(Some(Path::new(data)));
+        let clear = p["actions"].as_array().unwrap().iter().find(|a| a["id"] == "shaders").unwrap()["clear"].as_str().unwrap();
+        let (folder, sub) = clear.split_once('/').unwrap();
+        assert_eq!(Path::new(p["folders"][folder][0]["path"].as_str().unwrap()).join(sub), shaders);
+        // done is the marker, in the build folder of the install's own sources
+        assert_eq!(p["prepare"]["done"], serde_json::json!([format!("{data}/src/build/{TITLE_ID}/{DONE_MARKER}")]));
         assert!(game_pattern().contains("build/BCUS98132/HeavenlySwordRecomp"));
     }
 
