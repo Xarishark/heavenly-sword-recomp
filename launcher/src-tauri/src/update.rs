@@ -55,6 +55,11 @@ fn git(root: &Path, args: &[&str]) -> Option<String> {
     out.status.success().then(|| String::from_utf8_lossy(&out.stdout).trim().to_string())
 }
 
+/// The commit checked out in `root`, in full ("" when it can't be read).
+pub fn head(root: &Path) -> String {
+    git(root, &["rev-parse", "HEAD"]).unwrap_or_default()
+}
+
 #[derive(Serialize, Default, Debug)]
 #[serde(rename_all = "camelCase")]
 pub struct Sources {

@@ -7,7 +7,9 @@
 //!   remembered as the disc, Apple's Command Line Tools, Homebrew's build
 //!   tools (the window's Install the build tools), the install's own
 //!   checkout of the sources pulled, then the install itself (the sources,
-//!   tools/install.sh: setup, stage, decrypt, analyse, lift, spu, build). It
+//!   tools/install.sh: setup, stage, decrypt, analyse, lift, spu, build).
+//!   When the sources it built last are still the newest, it says "Already
+//!   built" and builds nothing (DONE_MARKER). It
 //!   prints `progress <0..1> <text>` lines whose fraction never goes back,
 //!   the scripts' output as plain lines, and exits with one of the codes in
 //!   `Exit`, 0 only when the game's build is there afterwards.
@@ -465,6 +467,44 @@ const PULL_AT: f64 = 0.09;
 const INSTALL_FROM: f64 = 0.10;
 const INSTALL_TO: f64 = 0.99;
 
+/// Where the bar stays while a finished build is only being checked:
+/// RecompLauncher takes a second number between 0 and 1 for a build and
+/// opens its progress window.
+const CHECK_AT: f64 = 0.01;
+
+/// Says which commit the build beside it was made from. Written once an
+/// install finished, taken away before the next one starts, so a build cut
+/// short never has it (recomplauncher.json's prepare.done names it). It is in
+/// the build's folder: without the build there is no marker either.
+const DONE_MARKER: &str = "setup.done";
+
+fn done_marker(root: &Path) -> PathBuf {
+    root.join(BUILD_DIR).join(DONE_MARKER)
+}
+
+/// Whether `root` has a finished build of exactly the commit `head`.
+fn built_from(root: &Path, head: &str) -> bool {
+    !head.is_empty() && resolve_builds(root).ok && fs::read_to_string(done_marker(root)).is_ok_and(|v| v.trim() == head)
+}
+
+/// Whether `root` has a finished build, of any commit.
+fn has_finished_build(root: &Path) -> bool {
+    resolve_builds(root).ok && done_marker(root).is_file()
+}
+
+fn clear_done(root: &Path) -> Result<(), String> {
+    let p = done_marker(root);
+    match fs::remove_file(&p) {
+        Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(format!("{}: {e}", p.display())),
+        _ => Ok(()),
+    }
+}
+
+fn write_done(root: &Path, head: &str) -> Result<(), String> {
+    let p = done_marker(root);
+    fs::write(&p, format!("{head}\n")).map_err(|e| format!("{}: {e}", p.display()))
+}
+
 /// The whole bar, for the install's own share done.
 pub fn install_overall(fraction: f64) -> f64 {
     INSTALL_FROM + (INSTALL_TO - INSTALL_FROM) * fraction.clamp(0.0, 1.0)
@@ -819,7 +859,10 @@ pub fn prepare_main(game: Option<&Path>) -> i32 {
 /// log lines on stdout; never opens a window.
 pub fn run_prepare(game: Option<&Path>) -> Exit {
     let mut rep = Reporter::default();
-    rep.say(0.0, "Checking your copy of the game");
+    // the bar moves only once there is something to install or build
+    let checking = has_finished_build(&src_dir());
+    let at = |f: f64| if checking { CHECK_AT } else { f };
+    rep.say(at(0.0), "Checking your copy of the game");
     if !cfg!(target_os = "macos") || !host_supported() {
         rep.fail("This port builds and runs on a Mac (Apple silicon) only.");
         return Exit::NeedsPlayer;
@@ -862,7 +905,7 @@ pub fn run_prepare(game: Option<&Path>) -> Exit {
 
     // the disc, remembered as the launcher's own (Game > Disc)
     if let GameCopy::Image(img) = &copy {
-        rep.say(0.01, "Mounting your disc image");
+        rep.say(at(0.01), "Mounting your disc image");
         if let Err(e) = attach_image(img) {
             rep.fail(&format!("Your disc image wouldn't mount: {e}"));
             return Exit::Copy;
@@ -877,7 +920,7 @@ pub fn run_prepare(game: Option<&Path>) -> Exit {
     }
 
     // Apple's Command Line Tools: their installer needs the player
-    rep.say(0.02, "Checking Apple's Command Line Tools");
+    rep.say(at(0.02), "Checking Apple's Command Line Tools");
     if !clt_installed() {
         let opened = open_clt_installer().is_ok();
         rep.fail(if opened {
@@ -889,7 +932,7 @@ pub fn run_prepare(game: Option<&Path>) -> Exit {
     }
 
     // Homebrew's build tools (the window's Install the build tools)
-    rep.say(DEPS_FROM, "Checking the build tools (Homebrew)");
+    rep.say(at(DEPS_FROM), "Checking the build tools (Homebrew)");
     let Some(brew) = find_brew() else {
         rep.fail(if intel_brew_only() { INTEL_BREW } else { "Homebrew is needed for the build tools: install it from brew.sh, then set the game up again." });
         return Exit::NeedsPlayer;
@@ -915,10 +958,17 @@ pub fn run_prepare(game: Option<&Path>) -> Exit {
         if src.git && !src.upstream.is_empty() && src.dirty == 0 {
             say(&format!("$ git -C {} pull --ff-only", root.display()));
             let cmd = pull_command(&root);
-            let (r, end) = run_child(|sink| spawn_streamed(cmd, sink), Bar::Timed { from: PULL_AT, to: PULL_AT, text: "Getting the newest sources" }, rep);
+            let (r, end) = run_child(|sink| spawn_streamed(cmd, sink), Bar::Timed { from: at(PULL_AT), to: at(PULL_AT), text: "Getting the newest sources" }, rep);
             rep = r;
             if end.code != 0 {
-                say("Couldn't get the newest sources (no connection?): building the ones already here.");
+                say("Couldn't get the newest sources (no connection?): using the ones already here.");
+            }
+            // still the sources the last build was made from: a new release
+            // of the app alone needs no new build
+            if built_from(&root, &update::head(&root)) {
+                let l = rep.force(1.0, "Already built");
+                say(&l);
+                return Exit::Ok;
             }
         }
     }
@@ -940,17 +990,25 @@ pub fn run_prepare(game: Option<&Path>) -> Exit {
             return Exit::Failed;
         }
     };
-    let at = job.at.clone();
+    let root = job.at.clone();
+    if let Err(e) = clear_done(&root) {
+        rep.fail(&format!("Couldn't write in the build's folder: {e}"));
+        return Exit::Failed;
+    }
     let (mut rep, end) = run_child(|sink| spawn_install(job, sink).map(|(_, t)| t), Bar::Install(StepTracker::default()), rep);
     if end.code != 0 {
         rep.fail(&end.why);
         say(&format!("The install's log: {}", install_log_path().display()));
         return classify(end.stage, &end.tail);
     }
-    let b = resolve_builds(&at);
+    let b = resolve_builds(&root);
     if !b.ok {
         rep.fail(&format!("The build ended, but {} is missing.", b.missing.join(", ")));
         return Exit::Build;
+    }
+    if let Err(e) = write_done(&root, &update::head(&root)) {
+        rep.fail(&format!("Couldn't write in the build's folder: {e}"));
+        return Exit::Failed;
     }
     let l = rep.force(1.0, "Ready to play");
     say(&l);
@@ -1311,6 +1369,49 @@ mod tests {
             s3.feed(l, 0.0);
         }
         assert_eq!(s3.stage(), None);
+    }
+
+    /// The marker is there only for a finished build, and only the commit it
+    /// was built from counts as already built.
+    #[test]
+    fn done_marker_follows_the_build() {
+        let d = tmp("done");
+        let build = d.join(BUILD_DIR);
+        fs::create_dir_all(&build).unwrap();
+        fs::create_dir_all(d.join("game")).unwrap();
+        assert!(!built_from(&d, "abc") && !has_finished_build(&d));
+        clear_done(&d).expect("nothing to take away is fine");
+        fs::write(build.join(GAME_EXE), "x").unwrap();
+        fs::write(d.join("game/EBOOT.elf"), "x").unwrap();
+        assert!(!built_from(&d, "abc") && !has_finished_build(&d), "a build from before the marker is gone through once");
+        write_done(&d, "abc").unwrap();
+        assert!(built_from(&d, "abc") && has_finished_build(&d));
+        assert!(!built_from(&d, "abd"), "newer sources are built");
+        assert!(!built_from(&d, ""), "sources whose commit can't be read are built");
+        fs::remove_file(d.join("game/EBOOT.elf")).unwrap();
+        assert!(!built_from(&d, "abc") && !has_finished_build(&d));
+        fs::write(d.join("game/EBOOT.elf"), "x").unwrap();
+        clear_done(&d).unwrap();
+        assert!(!built_from(&d, "abc") && !has_finished_build(&d), "a build cut short never looks finished");
+        write_done(&d, "").unwrap();
+        assert!(!built_from(&d, ""));
+        fs::remove_dir_all(&d).unwrap();
+    }
+
+    /// While a finished build is checked the bar prints one number between 0
+    /// and 1, then 1: RecompLauncher opens no window for that.
+    #[test]
+    fn checking_stays_on_one_number() {
+        let mut rep = Reporter::default();
+        let mut lines: Vec<String> = ["Checking your copy of the game", "Mounting your disc image", "Checking the build tools (Homebrew)"].iter().filter_map(|t| rep.update(CHECK_AT, t)).collect();
+        let pull = Bar::Timed { from: CHECK_AT, to: CHECK_AT, text: "Getting the newest sources" };
+        for t in [0.0, 5.0, 300.0] {
+            let (f, text) = pull.at(t);
+            lines.extend(rep.update(f, text));
+        }
+        assert_eq!(lines.len(), 4);
+        assert!(lines.iter().all(|l| l.starts_with("progress 0.010 ")), "{lines:?}");
+        assert_eq!(rep.force(1.0, "Already built"), "progress 1.000 Already built");
     }
 
     #[test]
