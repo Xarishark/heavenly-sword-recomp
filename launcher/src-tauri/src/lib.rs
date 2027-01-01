@@ -278,10 +278,25 @@ fn appdata() -> PathBuf {
     std::env::var_os("APPDATA").map(PathBuf::from).unwrap_or_else(|| home().join("AppData").join("Roaming"))
 }
 
+/// The folder RecompLauncher (or a launcher like it) gives this game for
+/// everything it writes, when one started the app: RECOMPLAUNCHER_DATA.
+fn given_data() -> Option<PathBuf> {
+    given_data_from(std::env::var_os("RECOMPLAUNCHER_DATA"))
+}
+
+fn given_data_from(var: Option<std::ffi::OsString>) -> Option<PathBuf> {
+    var.filter(|v| !v.is_empty()).map(PathBuf::from)
+}
+
 /// The launcher's own folder: launcher.json, backups, reports, the shader
 /// cache, and the disc SELF keys tools/fetch_keys.py writes (keys/). Also the
-/// default play folder.
+/// default play folder. RECOMPLAUNCHER_DATA when it is set, else the
+/// system's usual place.
 fn data_root() -> PathBuf {
+    given_data().unwrap_or_else(own_data_root)
+}
+
+fn own_data_root() -> PathBuf {
     if cfg!(target_os = "macos") {
         home().join("Library/Application Support/heavenly-sword-recomp")
     } else if cfg!(windows) {
@@ -824,10 +839,15 @@ fn real_path(p: PathBuf) -> PathBuf {
     r
 }
 
-/// Port folders found on this Mac: HS_ROOT, the repository the launcher
-/// comes from, then a folder one level under the usual places that has the
-/// EBOOT build. Complete builds first, the newest build first.
-fn find_port_dirs_now() -> Vec<Builds> {
+/// Where a port folder may be: HS_ROOT, the repository the launcher comes
+/// from, "Install the game"'s own sources, then every folder one level under
+/// the usual places that has the EBOOT build. With a `given` data folder
+/// only the sources in it: a build elsewhere is not the one that launcher
+/// set up.
+fn port_dir_candidates(given: Option<&Path>) -> Vec<PathBuf> {
+    if let Some(d) = given {
+        return Some(d.join("src")).filter(|p| p.join("tools/rebuild.sh").is_file()).into_iter().collect();
+    }
     let mut cands: Vec<PathBuf> = Vec::new();
     if let Some(r) = std::env::var_os("HS_ROOT") {
         cands.push(PathBuf::from(r));
@@ -847,8 +867,14 @@ fn find_port_dirs_now() -> Vec<Builds> {
             }
         }
     }
+    cands
+}
+
+/// Port folders found on this Mac (port_dir_candidates), complete builds
+/// first, the newest build first.
+fn find_port_dirs_now() -> Vec<Builds> {
     let mut seen = std::collections::HashSet::new();
-    let mut v: Vec<Builds> = cands
+    let mut v: Vec<Builds> = port_dir_candidates(given_data().as_deref())
         .into_iter()
         .filter(|p| p.is_dir())
         .map(real_path)
@@ -949,7 +975,16 @@ fn shader_cache_dir(s: &Settings) -> Option<PathBuf> {
     match extra_var(s, "PS3RECOMP_MSL_CACHE") {
         Some(v) if v.is_empty() || v == "0" => None,
         Some(v) => Some(PathBuf::from(v)),
-        None => s.shader_cache.then(|| data_root().join("shader-cache")),
+        None => s.shader_cache.then(|| default_shader_cache(given_data().as_deref())),
+    }
+}
+
+/// `<data>/shader-cache`, or in a `given` data folder its cache/, where
+/// RecompLauncher expects what can be made again.
+fn default_shader_cache(given: Option<&Path>) -> PathBuf {
+    match given {
+        Some(d) => d.join("cache/shader-cache"),
+        None => own_data_root().join("shader-cache"),
     }
 }
 
@@ -2681,6 +2716,7 @@ fn start_rebuild(app: AppHandle, state: State<'_, AppState>, req: RebuildRequest
     if let Some(j) = req.jobs.filter(|j| *j > 0) {
         cmd.env("JOBS", j.to_string());
     }
+    build_env(&mut cmd, given_data().as_deref());
     own_process_group(&mut cmd);
     let child = cmd.spawn().map_err(|e| format!("zsh: {e}"))?;
     *slot = Some(child.id());
@@ -2913,6 +2949,14 @@ pub(crate) struct InstallJob {
     at: PathBuf,
 }
 
+/// With a `given` data folder the build scripts keep the disc keys and pip's
+/// downloads in it too; without one their own places stay.
+fn build_env(cmd: &mut Command, given: Option<&Path>) {
+    if let Some(d) = given {
+        cmd.env("HS_KEYS", d.join("keys/self_keys.txt")).env("PIP_CACHE_DIR", d.join("cache/pip"));
+    }
+}
+
 /// Everything "Install the game" decides before it starts, shared by the
 /// window's button (start_install) and the headless `--prepare`: the Command
 /// Line Tools, the port folder (a folder set by hand that cannot be rebuilt
@@ -2957,6 +3001,7 @@ fn install_job() -> Result<InstallJob, InstallRefusal> {
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
+    build_env(&mut cmd, given_data().as_deref());
     if let Some(d) = &disc {
         cmd.env("HS_MOUNT", d);
     }
@@ -4316,6 +4361,76 @@ mod tests {
         let none = parse_android_status("deps missing\napk none\nlift missing\ndevice unknown\n");
         assert!(!none.deps && none.apk.is_none() && !none.lift);
         assert_eq!(none.device, "unknown");
+    }
+
+    /// Without RECOMPLAUNCHER_DATA (or with it empty) every path is what it
+    /// was before the launcher knew it.
+    #[test]
+    fn data_folder_not_given_changes_nothing() {
+        assert_eq!(given_data_from(None), None);
+        assert_eq!(given_data_from(Some("".into())), None);
+        let usual = if cfg!(target_os = "macos") {
+            home().join("Library/Application Support/heavenly-sword-recomp")
+        } else if cfg!(windows) {
+            appdata().join("heavenly-sword-recomp")
+        } else {
+            std::env::var_os("XDG_DATA_HOME").map(PathBuf::from).unwrap_or_else(|| home().join(".local/share")).join("heavenly-sword-recomp")
+        };
+        assert_eq!(own_data_root(), usual);
+        assert_eq!(default_shader_cache(None), usual.join("shader-cache"));
+        // the search still starts from the repository this build comes from
+        let repo = own_repo().expect("the tests run from the repository");
+        assert!(port_dir_candidates(None).contains(&repo));
+        let mut cmd = Command::new("x");
+        build_env(&mut cmd, None);
+        assert_eq!(cmd.get_envs().count(), 0);
+    }
+
+    /// With it, everything is under that folder and no build elsewhere is
+    /// used. The variable alone decides: nothing here asks for
+    /// RECOMPLAUNCHER=1, which other launchers leave out for the window.
+    #[test]
+    fn data_folder_given_holds_everything() {
+        let d = tmp("given-data");
+        assert_eq!(given_data_from(Some(d.clone().into())), Some(d.clone()));
+        assert!(port_dir_candidates(Some(&d)).is_empty(), "the repository of this build is not offered");
+        touch(&d.join("src/tools/rebuild.sh"));
+        assert_eq!(port_dir_candidates(Some(&d)), [d.join("src")]);
+        assert_eq!(default_shader_cache(Some(&d)), d.join("cache/shader-cache"));
+        let mut cmd = Command::new("x");
+        cmd.env_remove("HS_KEYS");
+        build_env(&mut cmd, Some(&d));
+        let env: BTreeMap<_, _> = cmd.get_envs().map(|(k, v)| (s(Path::new(k)), v.map(PathBuf::from))).collect();
+        assert_eq!(env["HS_KEYS"], Some(d.join("keys/self_keys.txt")));
+        assert_eq!(env["PIP_CACHE_DIR"], Some(d.join("cache/pip")));
+        let _ = fs::remove_dir_all(&d);
+    }
+
+    /// The same through the real environment, in a process of its own
+    /// (RECOMPLAUNCHER_DATA set, RECOMPLAUNCHER not): the data folder is
+    /// used, and the app does not count as started by RecompLauncher.
+    #[test]
+    fn data_folder_alone_is_enough() {
+        const CHILD: &str = "HS_TEST_GIVEN_DATA";
+        if let Some(d) = std::env::var_os(CHILD).map(PathBuf::from) {
+            assert_eq!(data_root(), d);
+            assert_eq!(settings_path(), d.join("launcher.json"));
+            assert_eq!(src_dir(), d.join("src"));
+            assert_eq!(play_dir(&Settings::default()), d);
+            assert!(!prepare::under_recomplauncher());
+            return;
+        }
+        let d = tmp("given-alone");
+        let out = Command::new(std::env::current_exe().unwrap())
+            .args(["--exact", "tests::data_folder_alone_is_enough"])
+            .env(CHILD, &d)
+            .env("RECOMPLAUNCHER_DATA", &d)
+            .env_remove("RECOMPLAUNCHER")
+            .output()
+            .unwrap();
+        let text = String::from_utf8_lossy(&out.stdout);
+        assert!(out.status.success() && text.contains("1 passed"), "{text}");
+        let _ = fs::remove_dir_all(&d);
     }
 
     #[test]
