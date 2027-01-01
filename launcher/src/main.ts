@@ -113,7 +113,7 @@ interface Status {
   rebuildRunning: boolean;
   playDir: string;
   dataRoot: string;
-  /** RecompLauncher gives the data folder: no port folder to choose. */
+  /** RecompLauncher gives the data folder: no port or play folder to choose. */
   dataGiven: boolean;
   hostSupported: boolean;
   /** The window can install and rebuild here (macOS). */
@@ -752,6 +752,7 @@ async function refreshStatus() {
   renderHome();
   renderFinderIcon();
   renderPort();
+  renderGiven();
   renderDisc();
   renderFeatures();
   refreshSteam();
@@ -1788,6 +1789,15 @@ function buildsSummary(b: Builds): string {
     return t("port.ok", { date: b.builtAt ? new Date(b.builtAt * 1000).toLocaleString(lang()) : "?" });
   }
   return t("port.missing", { missing: b.missing.join(", ") });
+}
+
+/** With a data folder from RecompLauncher: no play folder to choose, the one
+ * in use shown, and what the extra variables cannot do. */
+function renderGiven() {
+  const given = !!status?.dataGiven;
+  for (const id of ["play-lead", "play-pick"]) show($(id), !given);
+  for (const id of ["play-given", "play-at", "extra-given"]) show($(id), given);
+  $("play-at").textContent = tilde(status?.playDir ?? "");
 }
 
 function renderPort() {
