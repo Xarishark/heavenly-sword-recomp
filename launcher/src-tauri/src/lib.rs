@@ -889,13 +889,19 @@ fn find_port_dirs_now() -> Vec<Builds> {
     v
 }
 
-/// The port folder in use: the setting, else the best one found.
+/// The port folder in use: the setting, else the best one found. With a given
+/// data folder the setting does not count: RecompLauncher looks for the build
+/// in the sources there only.
 fn port_root(s: &Settings) -> Option<PathBuf> {
-    let p = s.port_dir.trim();
+    let p = port_setting(s, given_data().as_deref());
     if !p.is_empty() {
         return Some(PathBuf::from(p));
     }
     find_port_dirs_now().into_iter().find(|b| b.ok || b.rebuild_sh.is_some()).map(|b| PathBuf::from(b.root))
+}
+
+fn port_setting<'a>(s: &'a Settings, given: Option<&Path>) -> &'a str {
+    if given.is_some() { "" } else { s.port_dir.trim() }
 }
 
 // ---------------------------------------------------------------------------
@@ -1744,6 +1750,8 @@ pub struct Status {
     rebuild_running: bool,
     play_dir: String,
     data_root: String,
+    /// RecompLauncher gives the data folder: the port folder is the one in it.
+    data_given: bool,
     host_supported: bool,
     /// The window can install and rebuild the game here.
     build_supported: bool,
@@ -1781,6 +1789,7 @@ async fn get_status(app: AppHandle, state: State<'_, AppState>) -> Result<Status
             rebuild_running,
             play_dir: self::s(&play),
             data_root: self::s(&data_root()),
+            data_given: given_data().is_some(),
             host_supported: host_supported(),
             build_supported: build_supported(),
             experimental: cfg!(windows),
@@ -4406,6 +4415,10 @@ mod tests {
         touch(&d.join("src/tools/rebuild.sh"));
         assert_eq!(port_dir_candidates(Some(&d)), [d.join("src")]);
         assert_eq!(default_shader_cache(Some(&d)), d.join("cache/shader-cache"));
+        // a port folder set by hand counts only without a given folder
+        let picked = Settings { port_dir: " /somewhere/else ".into(), ..Default::default() };
+        assert_eq!(port_setting(&picked, Some(&d)), "");
+        assert_eq!(port_setting(&picked, None), "/somewhere/else");
         let mut cmd = Command::new("x");
         cmd.env_remove("HS_KEYS");
         build_env(&mut cmd, Some(&d));

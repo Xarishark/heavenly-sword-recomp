@@ -113,6 +113,8 @@ interface Status {
   rebuildRunning: boolean;
   playDir: string;
   dataRoot: string;
+  /** RecompLauncher gives the data folder: no port folder to choose. */
+  dataGiven: boolean;
   hostSupported: boolean;
   /** The window can install and rebuild here (macOS). */
   buildSupported: boolean;
@@ -1550,7 +1552,7 @@ function prereqActions(c: CheckItem): HTMLButtonElement[] {
       return [button("prereq.fixDeps", () => installDeps(prereqs))];
     case "rebuild":
     case "builds":
-      return [button("port.pickShort", pickPortDir)];
+      return status?.dataGiven ? [] : [button("port.pickShort", pickPortDir)];
     default:
       return [];
   }
@@ -1792,12 +1794,15 @@ function renderPort() {
   const input = $<HTMLInputElement>("port-dir");
   if (document.activeElement !== input) input.value = settings.portDir;
   const b = status?.builds ?? null;
+  const given = !!status?.dataGiven;
+  show($("port-pick"), !given);
+  show($("port-given"), given);
   const box = $("port-builds");
   show(box, !!b);
   const sum = $("port-summary");
   if (b) {
     box.replaceChildren(
-      el("div", "", (settings.portDir ? "" : t("port.autoFound") + " ") + tilde(b.root)),
+      el("div", "", (settings.portDir && !given ? "" : t("port.autoFound") + " ") + tilde(b.root)),
       el("div", b.ok ? "ok-text small" : "warn-text small", buildsSummary(b)),
       el("div", "small muted", b.rebuildSh ? t("port.canRebuild") : t("port.noRebuild")),
     );
