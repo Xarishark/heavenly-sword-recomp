@@ -505,6 +505,61 @@ fn write_done(root: &Path, head: &str) -> Result<(), String> {
     fs::write(&p, format!("{head}\n")).map_err(|e| format!("{}: {e}", p.display()))
 }
 
+/// The window's Install and Rebuild on the build RecompLauncher plays (the
+/// sources in the data folder it gives): the marker goes before they start
+/// and is back once they ended well, with the commit that is built then; a
+/// rebuild of some steps only (`full` false) puts back the one it found. A
+/// setup started meanwhile is refused (prepare.lock). Any other build only
+/// loses a marker it has.
+pub(crate) fn keep_marker(root: &Path, full: bool, sink: Arc<dyn OutputSink>) -> Result<Arc<dyn OutputSink>, String> {
+    keep_marker_in(given_data().as_deref(), root, full, sink)
+}
+
+fn keep_marker_in(given: Option<&Path>, root: &Path, full: bool, sink: Arc<dyn OutputSink>) -> Result<Arc<dyn OutputSink>, String> {
+    let Some(data) = given.filter(|d| root == d.join("src") || same_dir(root, &d.join("src"))) else {
+        clear_done(root)?;
+        return Ok(sink);
+    };
+    let lock = take_lock(data)?.ok_or(PREPARING)?;
+    let before = fs::read_to_string(done_marker(root)).ok().map(|v| v.trim().to_string());
+    clear_done(root)?;
+    Ok(Arc::new(MarkedSink { sink, root: root.to_path_buf(), full, before, lock: Mutex::new(Some(lock)) }))
+}
+
+const PREPARING: &str = "another setup of the game is running: wait for it to finish";
+
+/// The window's Get the new sources waits for a setup RecompLauncher runs.
+pub(crate) fn refuse_while_preparing() -> Result<(), String> {
+    match given_data() {
+        Some(d) => take_lock(&d)?.map(drop).ok_or(PREPARING.into()),
+        None => Ok(()),
+    }
+}
+
+/// keep_marker's sink: everything goes on to `sink`, the marker first.
+struct MarkedSink {
+    sink: Arc<dyn OutputSink>,
+    root: PathBuf,
+    full: bool,
+    before: Option<String>,
+    lock: Mutex<Option<fs::File>>,
+}
+
+impl OutputSink for MarkedSink {
+    fn line(&self, line: &str) {
+        self.sink.line(line);
+    }
+    fn exit(&self, code: i32) {
+        let commit = if self.full { Some(update::head(&self.root)) } else { self.before.clone() };
+        if let Some(c) = commit.filter(|c| code == 0 && !c.is_empty() && resolve_builds(&self.root).ok) {
+            // not written: RecompLauncher sets the game up once more
+            let _ = write_done(&self.root, &c);
+        }
+        self.lock.lock().unwrap().take();
+        self.sink.exit(code);
+    }
+}
+
 /// The whole bar, for the install's own share done.
 pub fn install_overall(fraction: f64) -> f64 {
     INSTALL_FROM + (INSTALL_TO - INSTALL_FROM) * fraction.clamp(0.0, 1.0)
@@ -1402,6 +1457,57 @@ mod tests {
         assert!(!built_from(&d, "abc") && !has_finished_build(&d), "a build cut short never looks finished");
         write_done(&d, "").unwrap();
         assert!(!built_from(&d, ""));
+        fs::remove_dir_all(&d).unwrap();
+    }
+
+    /// The window's Install and Rebuild take the marker away and bring it back
+    /// only after a good end, and keep a setup out meanwhile.
+    #[test]
+    fn window_builds_keep_the_marker() {
+        struct Exits(Mutex<Vec<i32>>);
+        impl OutputSink for Exits {
+            fn line(&self, _: &str) {}
+            fn exit(&self, code: i32) {
+                self.0.lock().unwrap().push(code);
+            }
+        }
+        let d = tmp("window-marker");
+        let root = d.join("src");
+        fs::create_dir_all(root.join(BUILD_DIR)).unwrap();
+        fs::create_dir_all(root.join("game")).unwrap();
+        fs::write(root.join(BUILD_DIR).join(GAME_EXE), "x").unwrap();
+        fs::write(root.join("game/EBOOT.elf"), "x").unwrap();
+        let exits = Arc::new(Exits(Mutex::new(Vec::new())));
+        let read = || fs::read_to_string(done_marker(&root)).ok();
+
+        // some steps only: the commit it had comes back, after a good end
+        write_done(&root, "abc").unwrap();
+        let s = keep_marker_in(Some(&d), &root, false, exits.clone()).unwrap();
+        assert_eq!(read(), None);
+        assert!(take_lock(&d).unwrap().is_none(), "a setup waits");
+        assert!(keep_marker_in(Some(&d), &root, true, exits.clone()).is_err());
+        s.exit(0);
+        assert_eq!(read().as_deref(), Some("abc\n"));
+        assert!(take_lock(&d).unwrap().is_some());
+
+        // stopped or failed: no marker
+        keep_marker_in(Some(&d), &root, false, exits.clone()).unwrap().exit(-1);
+        assert_eq!(read(), None);
+        // and some steps alone don't make a build finished that wasn't
+        keep_marker_in(Some(&d), &root, false, exits.clone()).unwrap().exit(0);
+        assert_eq!(read(), None);
+
+        // everything: the commit checked out
+        let git = |args: &[&str]| assert!(Command::new("git").arg("-C").arg(&root).args(args).output().unwrap().status.success(), "{args:?}");
+        git(&["init", "-q"]);
+        git(&["-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", "commit", "-q", "--allow-empty", "-m", "one"]);
+        keep_marker_in(Some(&d), &root, true, exits.clone()).unwrap().exit(0);
+        assert!(built_from(&root, &update::head(&root)));
+
+        // no data folder given: nothing is written, a marker left there goes
+        keep_marker_in(None, &root, true, exits.clone()).unwrap().exit(0);
+        assert_eq!(read(), None);
+        assert_eq!(*exits.0.lock().unwrap(), [0, -1, 0, 0, 0]);
         fs::remove_dir_all(&d).unwrap();
     }
 

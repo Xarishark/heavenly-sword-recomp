@@ -279,9 +279,13 @@ fn appdata() -> PathBuf {
 }
 
 /// The folder RecompLauncher (or a launcher like it) gives this game for
-/// everything it writes, when one started the app: RECOMPLAUNCHER_DATA.
+/// everything it writes: RECOMPLAUNCHER_DATA when one started the app, else
+/// the same folder found from the app's own place (update::kept_data), for
+/// the window opened from the game's page. Decided once, so a window that is
+/// open never changes folders.
 fn given_data() -> Option<PathBuf> {
-    given_data_from(std::env::var_os("RECOMPLAUNCHER_DATA"))
+    static GIVEN: std::sync::OnceLock<Option<PathBuf>> = std::sync::OnceLock::new();
+    GIVEN.get_or_init(|| given_data_from(std::env::var_os("RECOMPLAUNCHER_DATA")).or_else(update::kept_data)).clone()
 }
 
 fn given_data_from(var: Option<std::ffi::OsString>) -> Option<PathBuf> {
@@ -290,8 +294,8 @@ fn given_data_from(var: Option<std::ffi::OsString>) -> Option<PathBuf> {
 
 /// The launcher's own folder: launcher.json, backups, reports, the shader
 /// cache, and the disc SELF keys tools/fetch_keys.py writes (keys/). Also the
-/// default play folder. RECOMPLAUNCHER_DATA when it is set, else the
-/// system's usual place.
+/// default play folder. The folder RecompLauncher gives (given_data), else
+/// the system's usual place.
 fn data_root() -> PathBuf {
     given_data().unwrap_or_else(own_data_root)
 }
@@ -2718,11 +2722,14 @@ fn start_rebuild(app: AppHandle, state: State<'_, AppState>, req: RebuildRequest
     }
     build_env(&mut cmd, given_data().as_deref());
     own_process_group(&mut cmd);
+    let full = STEPS.iter().all(|s| req.steps.is_empty() || req.steps.iter().any(|x| x == s));
+    let sink = std::sync::Arc::new(WindowSink { app: app.clone(), event: "rebuild", which: |s| &s.rebuild });
+    let sink = prepare::keep_marker(&root, full, sink)?;
     let child = cmd.spawn().map_err(|e| format!("zsh: {e}"))?;
     *slot = Some(child.id());
     drop(slot);
     let _ = app.emit("rebuild-line", format!("$ cd {} && tools/rebuild.sh {}", root.display(), if req.steps.is_empty() { STEPS.join(" ") } else { req.steps.join(" ") }));
-    stream_child(&app, child, "rebuild", |s| &s.rebuild);
+    stream_output(child, None, sink);
     Ok(())
 }
 
@@ -3051,6 +3058,7 @@ fn start_install(app: AppHandle, state: State<'_, AppState>) -> Result<String, S
     let job = install_job().map_err(InstallRefusal::window_text)?;
     let at = job.at.clone();
     let sink = std::sync::Arc::new(WindowSink { app: app.clone(), event: "rebuild", which: |s| &s.rebuild });
+    let sink = prepare::keep_marker(&at, true, sink)?;
     // the slot is held until the pid is in it: the exit cannot free it first
     let (pid, _) = spawn_install(job, sink)?;
     *slot = Some(pid);
@@ -3102,6 +3110,7 @@ fn pull_sources(app: AppHandle, state: State<'_, AppState>) -> Result<(), String
     if slot.is_some() {
         return Err("a rebuild is running".into());
     }
+    prepare::refuse_while_preparing()?;
     let root = port_root(&load_settings_file()).ok_or("no port folder")?;
     let child = pull_command(&root).spawn().map_err(|e| format!("git: {e}"))?;
     *slot = Some(child.id());
