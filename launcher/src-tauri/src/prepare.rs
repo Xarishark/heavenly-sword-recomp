@@ -505,6 +505,29 @@ fn write_done(root: &Path, head: &str) -> Result<(), String> {
     fs::write(&p, format!("{head}\n")).map_err(|e| format!("{}: {e}", p.display()))
 }
 
+/// RecompLauncher can move the game's folder. CMake keeps full paths, and a
+/// configured build folder that was moved refuses every build after that, so
+/// its configuration goes and tools/rebuild.sh configures again. Every file is
+/// compiled again then. A folder only written another way (a link) stays.
+fn forget_moved_build(root: &Path) -> Result<(), String> {
+    let build = root.join(BUILD_DIR);
+    let cache = build.join("CMakeCache.txt");
+    let Ok(text) = fs::read(&cache) else { return Ok(()) };
+    let text = String::from_utf8_lossy(&text);
+    let Some(home) = text.lines().find_map(|l| l.strip_prefix("CMAKE_HOME_DIRECTORY:INTERNAL=")) else { return Ok(()) };
+    if same_dir(Path::new(home), &root.join("port")) {
+        return Ok(());
+    }
+    // the cache last: it is what tells a moved build, should this be cut short
+    for p in [build.join("build.ninja"), cache] {
+        match fs::remove_file(&p) {
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(format!("{}: {e}", p.display())),
+            _ => {}
+        }
+    }
+    Ok(())
+}
+
 /// The window's Install and Rebuild on the build RecompLauncher plays (the
 /// sources in the data folder it gives): the marker goes before they start
 /// and is back once they ended well, with the commit that is built then; a
@@ -522,6 +545,7 @@ fn keep_marker_in(given: Option<&Path>, root: &Path, full: bool, sink: Arc<dyn O
     };
     let lock = take_lock(data)?.ok_or(PREPARING)?;
     let before = fs::read_to_string(done_marker(root)).ok().map(|v| v.trim().to_string());
+    forget_moved_build(root)?;
     clear_done(root)?;
     Ok(Arc::new(MarkedSink { sink, root: root.to_path_buf(), full, before, lock: Mutex::new(Some(lock)) }))
 }
@@ -1046,7 +1070,8 @@ pub fn run_prepare(game: Option<&Path>) -> Exit {
         }
     };
     let root = job.at.clone();
-    if let Err(e) = clear_done(&root) {
+    let moved = if given_data().is_some() { forget_moved_build(&root) } else { Ok(()) };
+    if let Err(e) = moved.and_then(|_| clear_done(&root)) {
         rep.fail(&format!("Couldn't write in the build's folder: {e}"));
         return Exit::Failed;
     }
@@ -1460,6 +1485,39 @@ mod tests {
         fs::remove_dir_all(&d).unwrap();
     }
 
+    /// A configured build that was moved is configured again; one where it
+    /// was, also through a link, keeps its configuration.
+    #[test]
+    fn moved_build_is_configured_again() {
+        let d = tmp("moved");
+        let old = d.join("old library/src");
+        let configured = |root: &Path| root.join(BUILD_DIR).join("CMakeCache.txt").exists() || root.join(BUILD_DIR).join("build.ninja").exists();
+        fs::create_dir_all(old.join(BUILD_DIR)).unwrap();
+        fs::create_dir_all(old.join("port")).unwrap();
+        forget_moved_build(&old).expect("never configured is fine");
+        fs::write(old.join(BUILD_DIR).join("build.ninja"), "x").unwrap();
+        fs::write(old.join(BUILD_DIR).join(GAME_EXE), "x").unwrap();
+        fs::write(old.join(BUILD_DIR).join("CMakeCache.txt"), format!("A:PATH=x\nCMAKE_HOME_DIRECTORY:INTERNAL={}\nB:PATH=y\n", s(&old.join("port")))).unwrap();
+        forget_moved_build(&old).unwrap();
+        assert!(configured(&old));
+        #[cfg(unix)]
+        {
+            let link = d.join("link");
+            std::os::unix::fs::symlink(d.join("old library"), &link).unwrap();
+            forget_moved_build(&link.join("src")).unwrap();
+            assert!(configured(&old), "the same folder through a link");
+        }
+        let new = d.join("new library/src");
+        fs::create_dir_all(d.join("new library")).unwrap();
+        fs::rename(&old, &new).unwrap();
+        // a folder at the old place is another one
+        fs::create_dir_all(old.join("port")).unwrap();
+        forget_moved_build(&new).unwrap();
+        assert!(!new.join(BUILD_DIR).join("CMakeCache.txt").exists() && !new.join(BUILD_DIR).join("build.ninja").exists());
+        assert!(new.join(BUILD_DIR).join(GAME_EXE).exists(), "the game stays");
+        fs::remove_dir_all(&d).unwrap();
+    }
+
     /// The window's Install and Rebuild take the marker away and bring it back
     /// only after a good end, and keep a setup out meanwhile.
     #[test]
@@ -1497,15 +1555,23 @@ mod tests {
         keep_marker_in(Some(&d), &root, false, exits.clone()).unwrap().exit(0);
         assert_eq!(read(), None);
 
+        // a build that was moved is configured again
+        let cache = root.join(BUILD_DIR).join("CMakeCache.txt");
+        fs::create_dir_all(root.join(BUILD_DIR)).unwrap();
+        fs::write(&cache, "CMAKE_HOME_DIRECTORY:INTERNAL=/old/src/port\n").unwrap();
+
         // everything: the commit checked out
         let git = |args: &[&str]| assert!(Command::new("git").arg("-C").arg(&root).args(args).output().unwrap().status.success(), "{args:?}");
         git(&["init", "-q"]);
         git(&["-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", "commit", "-q", "--allow-empty", "-m", "one"]);
         keep_marker_in(Some(&d), &root, true, exits.clone()).unwrap().exit(0);
+        assert!(!cache.exists());
         assert!(built_from(&root, &update::head(&root)));
 
         // no data folder given: nothing is written, a marker left there goes
+        fs::write(&cache, "CMAKE_HOME_DIRECTORY:INTERNAL=/old/src/port\n").unwrap();
         keep_marker_in(None, &root, true, exits.clone()).unwrap().exit(0);
+        assert!(cache.exists());
         assert_eq!(read(), None);
         assert_eq!(*exits.0.lock().unwrap(), [0, -1, 0, 0, 0]);
         fs::remove_dir_all(&d).unwrap();
